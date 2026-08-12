@@ -1,0 +1,86 @@
+name: CI
+
+# Controls when the workflow will run
+on:
+  # Triggers the workflow on push or pull request events but only for the "main" branch
+  push:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  schedule:
+    # Se ejecuta a las 00:00 UTC los días 1 y 15 de cada mes.
+    - cron: '0 0 1,15 * *'
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+# cancela las peticiones duplicadas a la misma branch
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+
+# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+jobs:
+  # This workflow contains a single job called "build"
+  build:
+    # Añade esta condición para que solo se ejecute en push o pull_request
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+
+    # The type of runner that the job will run on
+    runs-on: ubuntu-latest
+
+    env:
+      ENABLED_DETEKT: true
+      ENABLED_TEST: true
+
+    # Steps represent a sequence of tasks that will be executed as part of the job
+    steps:
+      # Displays a message only for demo
+      - name: "Display variables"
+        run: echo "enabled_detekt=${{env.ENABLED_DETEKT}}, enabled_copy_docs=${{env.ENABLED_COPY_DOCS}}, enabled_test=${{env.ENABLED_TEST}}"
+
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - uses: actions/checkout@v4
+
+      # Set up JDK 17 for Detekt and tests
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: "Detekt run"
+        if: ${{ env.ENABLED_DETEKT == 'true' }}
+        run: | # el pipe es necesario para multilinea
+          echo "Running Detekt..."
+          ./gradlew detekt
+
+      - name: "UnitTest run"
+        if: ${{ env.ENABLED_TEST == 'true' }}
+        run: | 
+          echo "Running unit tests..."
+          ./gradlew test
+
+  schedule_job:
+    # Añade esta condición para que solo se ejecute con el schedule
+    if: github.event_name == 'schedule'
+
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: "UnitTest run"
+        run: | 
+          echo "Running unit tests..."
+     
